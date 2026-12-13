@@ -1,7 +1,9 @@
 cmake_minimum_required(VERSION 3.22)
 project(ManiVaultStudioStreamedPointData LANGUAGES CXX)
 
-find_package(ManiVault COMPONENTS PointData CONFIG REQUIRED)
+if(NOT TARGET ManiVault::PointData)
+    find_package(ManiVault COMPONENTS PointData CONFIG REQUIRED)
+endif()
 find_package(Qt6 COMPONENTS Core Gui Network Widgets WebEngineWidgets CONFIG REQUIRED)
 
 add_library(ManiVaultStudioStreamedPointData INTERFACE)

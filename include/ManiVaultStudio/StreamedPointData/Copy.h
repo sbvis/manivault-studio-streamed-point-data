@@ -33,6 +33,19 @@ template <typename Progress> void reportProgress(Progress& progress, const float
         progress(fraction);
 }
 
+template <typename Progress> struct ColumnProgress
+{
+    Progress& progress;
+    std::uint64_t column;
+    std::uint64_t columnCount;
+
+    void operator()(const float fraction) const
+    {
+        const auto completedColumns = static_cast<float>(column + fraction);
+        reportProgress(progress, completedColumns / static_cast<float>(columnCount));
+    }
+};
+
 template <typename PointDataset> void validateDataset(const PointDataset& points)
 {
     if (!points.isValid())
@@ -299,10 +312,15 @@ void copyRangeForDimensions(const PointDataset& points, Output& output, const st
         return;
     }
 
-    const bool contiguousDimensions =
-        std::adjacent_find(selectedDimensions.begin(), selectedDimensions.end(),
-                           [](const auto previous, const auto current)
-                           { return current != previous + 1; }) == selectedDimensions.end();
+    bool contiguousDimensions = true;
+    for (std::size_t index = 1; index < selectedDimensions.size(); ++index)
+    {
+        if (selectedDimensions[index] != selectedDimensions[index - 1] + 1)
+        {
+            contiguousDimensions = false;
+            break;
+        }
+    }
     if (contiguousDimensions)
     {
         const auto visit = [&](const auto& visitor)
@@ -314,11 +332,7 @@ void copyRangeForDimensions(const PointDataset& points, Output& output, const st
     for (std::uint64_t outputColumn = 0; outputColumn < columnCount; ++outputColumn)
     {
         const auto dimension = selectedDimensions[static_cast<std::size_t>(outputColumn)];
-        auto columnProgress = [&](const float fraction)
-        {
-            detail::reportProgress(progress,
-                                   static_cast<float>(outputColumn + fraction) / static_cast<float>(columnCount));
-        };
+        detail::ColumnProgress<Progress> columnProgress{progress, outputColumn, columnCount};
         auto store = [&](const std::size_t row, const float value)
         { output[row * static_cast<std::size_t>(columnCount) + static_cast<std::size_t>(outputColumn)] = value; };
         const auto visit = [&](const auto& visitor) { points->visitRange(firstRow, rowCount, dimension, 1, visitor); };
@@ -360,11 +374,7 @@ void copyDataForDimensions(const PointDataset& points, Output& output, const Dim
     for (std::uint64_t outputColumn = 0; outputColumn < columnCount; ++outputColumn)
     {
         const auto dimension = selectedDimensions[static_cast<std::size_t>(outputColumn)];
-        auto columnProgress = [&](const float fraction)
-        {
-            detail::reportProgress(progress,
-                                   static_cast<float>(outputColumn + fraction) / static_cast<float>(columnCount));
-        };
+        detail::ColumnProgress<Progress> columnProgress{progress, outputColumn, columnCount};
         auto store = [&](const std::size_t row, const float value)
         { output[row * static_cast<std::size_t>(columnCount) + static_cast<std::size_t>(outputColumn)] = value; };
         const auto visit = [&](const auto& visitor) { points->visitColumns(dimension, 1, rowIds, visitor); };
