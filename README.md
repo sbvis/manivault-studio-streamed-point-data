@@ -74,7 +74,17 @@ Include the umbrella header:
 #include <ManiVaultStudio/StreamedPointData.h>
 ~~~
 
-Pin GIT_TAG to a release tag or commit hash so builds use a known version.
+### Optional streaming PCA
+
+PCA utilities are a separate opt-in target because they require Eigen:
+
+~~~cmake
+find_package(Eigen3 CONFIG REQUIRED)
+manivault_studio_enable_streamed_point_data_pca()
+target_link_libraries(MyPlugin PRIVATE ManiVaultStudio::StreamedPointDataPCA)
+~~~
+
+Include `<ManiVaultStudio/StreamedPointData/Reduction.h>` to use `pcaStream`. It reads input through a caller-provided row-block loader and returns the projected values in the caller's output vector. The result still requires `numRows * numComponents` floats. The current PCA implementation also limits its working matrix to 512 MiB and throws `std::length_error` when the selected dimension count exceeds that limit.
 
 ## Headers
 
@@ -82,6 +92,7 @@ Pin GIT_TAG to a release tag or commit hash so builds use a known version.
 - ManiVaultStudio/StreamedPointData/Fetch.h: visitor-based reads without materializing a full result.
 - ManiVaultStudio/StreamedPointData/Copy.h: output materialization and progress callbacks.
 - ManiVaultStudio/StreamedPointData/Statistics.h: streaming summaries and mergeable accumulation.
+- ManiVaultStudio/StreamedPointData/Reduction.h: optional Eigen-based streaming PCA.
 - ManiVaultStudio/StreamedPointData.h: umbrella include.
 
 ## Formatting

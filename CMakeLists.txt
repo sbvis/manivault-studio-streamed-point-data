@@ -24,3 +24,18 @@ target_link_libraries(ManiVaultStudioStreamedPointData
 )
 
 target_compile_features(ManiVaultStudioStreamedPointData INTERFACE cxx_std_20)
+
+# Opt-in PCA routines require Eigen; keep the base streaming utilities dependency-light.
+function(manivault_studio_enable_streamed_point_data_pca)
+    if(NOT TARGET Eigen3::Eigen)
+        message(FATAL_ERROR "Eigen3::Eigen must be available to use streamed point-data PCA")
+    endif()
+
+    if(NOT TARGET ManiVaultStudio::StreamedPointDataPCA)
+        add_library(ManiVaultStudioStreamedPointDataPCA INTERFACE)
+        add_library(ManiVaultStudio::StreamedPointDataPCA ALIAS ManiVaultStudioStreamedPointDataPCA)
+        target_link_libraries(ManiVaultStudioStreamedPointDataPCA
+            INTERFACE ManiVaultStudio::StreamedPointData Eigen3::Eigen)
+        target_compile_features(ManiVaultStudioStreamedPointDataPCA INTERFACE cxx_std_20)
+    endif()
+endfunction()

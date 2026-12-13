@@ -281,6 +281,52 @@ void copyRange(const PointDataset& points, Output& output, const std::uint64_t f
 }
 
 template <typename PointDataset, typename Output, typename Dimensions, typename Progress = detail::NoProgress>
+void copyRangeForDimensions(const PointDataset& points, Output& output, const std::uint64_t firstRow,
+                            const std::uint64_t rowCount, const Dimensions& dimensions, Progress progress = {})
+{
+    detail::validateDataset(points);
+    if (firstRow > points->getNumPoints() || rowCount > points->getNumPoints() - firstRow)
+        throw std::out_of_range("Requested point-data row range is out of bounds");
+
+    const auto selectedDimensions = detail::checkedDimensions(points, dimensions);
+    const auto columnCount = static_cast<std::uint64_t>(selectedDimensions.size());
+    const auto valueCount = detail::checkedElementCount(rowCount, columnCount);
+    output.resize(valueCount);
+
+    if (rowCount == 0 || columnCount == 0)
+    {
+        detail::reportProgress(progress, 1.0f);
+        return;
+    }
+
+    const bool contiguousDimensions =
+        std::adjacent_find(selectedDimensions.begin(), selectedDimensions.end(),
+                           [](const auto previous, const auto current)
+                           { return current != previous + 1; }) == selectedDimensions.end();
+    if (contiguousDimensions)
+    {
+        const auto visit = [&](const auto& visitor)
+        { points->visitRange(firstRow, rowCount, selectedDimensions.front(), columnCount, visitor); };
+        detail::copyMatrixViews(rowCount, columnCount, output, visit, progress);
+        return;
+    }
+
+    for (std::uint64_t outputColumn = 0; outputColumn < columnCount; ++outputColumn)
+    {
+        const auto dimension = selectedDimensions[static_cast<std::size_t>(outputColumn)];
+        auto columnProgress = [&](const float fraction)
+        {
+            detail::reportProgress(progress,
+                                   static_cast<float>(outputColumn + fraction) / static_cast<float>(columnCount));
+        };
+        auto store = [&](const std::size_t row, const float value)
+        { output[row * static_cast<std::size_t>(columnCount) + static_cast<std::size_t>(outputColumn)] = value; };
+        const auto visit = [&](const auto& visitor) { points->visitRange(firstRow, rowCount, dimension, 1, visitor); };
+        detail::copyColumnViews(rowCount, visit, store, columnProgress);
+    }
+}
+
+template <typename PointDataset, typename Output, typename Dimensions, typename Progress = detail::NoProgress>
 void copyDataForDimensions(const PointDataset& points, Output& output, const Dimensions& dimensions,
                            Progress progress = {})
 {
